@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="fr" data-app="testatus" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Épreuve technique</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%234b3a9b'/%3E%3Ctext x='16' y='23.5' font-family='sans-serif' font-size='21' font-weight='700' text-anchor='middle' fill='%23fff'%3ET%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/suite/suite.css">
+<script src="/suite/suite.js"></script>
+<style>
+  body{ display:flex; flex-direction:column; height:100vh; } button{ flex:none; }
+  .bar{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:9px 16px; background:var(--brand); color:#fff; } .bar .name{ font-size:18px; font-weight:700; } .bar .muted{ color:#fff; }
+  .bar .tag{ background:rgb(255 255 255 / .16); border-color:transparent; color:#fff; } .bar .ghost{ background:transparent; border-color:rgb(255 255 255 / .55); color:#fff; } .bar .ghost:hover{ background:rgb(255 255 255 / .14); border-color:#fff; }
+  .bar .btn{ background:#fff; border-color:#fff; color:#191e20; } .bar :focus-visible{ outline-color:#fff; }
+  #timer{ font-family:var(--mono); font-size:17px; font-variant-numeric:tabular-nums; }
+  #brief{ max-height:26vh; overflow:auto; padding:13px 16px; border-bottom:1px solid var(--border); background:var(--surface-2); white-space:pre-wrap; } #brief b{ color:var(--accent); }
+  .keys{ margin:0; padding:6px 16px; font-size:13px; color:var(--muted); background:var(--surface-2); border-bottom:1px solid var(--border); }
+  #termwrap{ position:relative; display:flex; flex:1; min-height:0; } #term{ flex:1; width:100%; height:100%; border:0; background:#15171b; }
+  .cover{ position:absolute; inset:0; padding:24px; overflow:auto; background:var(--bg); } .cover > div{ max-width:640px; margin:0 auto; } #overlay{ place-items:center; } .cover h2{ font-size:24px; margin-bottom:8px; }
+</style></head><body>
+  <div class="bar">
+    <span class="name">Épreuve technique</span>
+    <span id="cat" class="tag"></span>
+    <span class="spacer"></span>
+    <span class="muted sm">Temps restant : <b id="timer">—</b></span>
+    <button id="resetBtn" class="ghost sm" onclick="resetLab(this)">Réinitialiser l'environnement</button>
+    <button class="ghost sm" onclick="location.reload()">Recharger le terminal</button>
+    <button id="finishBtn" class="btn sm" onclick="finishLab(this)">Terminer</button>
+  </div>
+  <div id="brief">Chargement du sujet…</div>
+  <p class="keys">Copier : sélectionne le texte à la souris. Coller : <kbd>Ctrl</kbd>+<kbd>V</kbd>. Remonter : molette, puis une touche pour revenir. Dans vim, le mode bloc est sur <kbd>Ctrl</kbd>+<kbd>Q</kbd>.</p>
+  <div id="termwrap">
+    <iframe id="term" title="terminal"></iframe>
+    <div id="overlay" class="cover" style="display:none" role="status">
+      <div>
+        <h2 id="ovtitle">Objectif atteint</h2>
+        <p id="ovmsg" class="muted" style="margin:0 0 18px">Bravo, le service répond comme attendu. Tu peux terminer l'épreuve.</p>
+        <button class="btn" onclick="openReport()">Rédiger le compte-rendu et terminer</button>
+        <div id="ovnote" class="muted" style="font-size:13px;margin-top:12px"></div>
+      </div>
+    </div>
+    <div id="reportForm" class="cover" style="display:none">
+      <div>
+        <h2>Compte-rendu</h2>
+        <p class="muted" style="margin:0 0 16px;font-size:13px">Explique ton raisonnement avant de terminer. Ces réponses sont transmises à l'examinateur.</p>
+        <label>Diagnostic : quel était le problème ?</label>
+        <textarea id="rp_diag" rows="5" placeholder="Ce que tu as constaté, la cause identifiée…"></textarea>
+        <label>Pistes d'amélioration, pour aller plus loin</label>
+        <textarea id="rp_impr" rows="5" placeholder="Mauvaises pratiques repérées, ce que tu ferais en prod, durcissement…"></textarea>
+        <div style="margin-top:16px;display:flex;gap:10px;align-items:center">
+          <button class="btn" onclick="submitReport(this)">Valider et terminer</button>
+          <button class="ghost" onclick="closeReport()">Retour</button>
+          <span id="rp_msg" style="font-size:13px;color:var(--danger)"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+<script>
+const token=location.pathname.split("/").pop();
+const esc=s=>String(s??"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+async function init(){
+  try{
+    const r=await fetch("/api/lab/"+token); const d=await r.json();
+    if(!r.ok) throw new Error(d.error||"session introuvable");
+    const sc=d.scenario||{};
+    document.getElementById("cat").textContent=sc.category||"";
+    document.getElementById("brief").innerHTML="<b>Sujet.</b> "+esc(sc.brief||"Diagnostique et répare l'environnement.");
+    const tw=document.getElementById("termwrap");
+    const loading=document.createElement("div");
+    loading.id="loading";
+    loading.style.cssText="position:absolute;inset:0;display:grid;place-items:center;background:#15171b;color:#98a0ac;font-size:14px;z-index:2";
+    loading.innerHTML='<div style="text-align:center">Démarrage de l\'environnement…<br><span style="font-size:13px">Le terminal apparaîtra dans quelques secondes</span></div>';
+    tw.appendChild(loading);
+    openTerminal().then(()=>loading.remove(),e=>{ loading.textContent=e.message; });
+    if(d.expires) startTimer(d.expires);
+    startChecking();
+  }catch(e){ document.getElementById("brief").innerHTML="<b>Erreur.</b> "+esc(e.message); }
+}
+// Attend que le terminal réponde avant de l'afficher : une page d'erreur se charge aussi « avec succès ».
+async function openTerminal(){
+  const url="/s/"+token+"/";
+  for(let i=0;i<20;i++){ if((await fetch(url).catch(()=>({}))).ok){ document.getElementById("term").src=url+"?_="+Date.now(); return; } await new Promise(r=>setTimeout(r,1500)); }
+  throw new Error("Le terminal ne répond pas. Recharge la page ou préviens l'examinateur.");
+}
+let checkTimer=null, done=false;
+function startChecking(){ clearInterval(checkTimer); checkTimer=setInterval(pollCheck, 12000); setTimeout(pollCheck, 6000); }
+async function pollCheck(){
+  if(done) return;
+  try{ const r=await fetch("/api/lab/"+token+"/check"); const d=await r.json();
+    if(d && d.supported && d.success){ done=true; clearInterval(checkTimer); showSuccess(); }
+  }catch{}
+}
+function showSuccess(note="Ton travail reste visible ; rédige le compte-rendu pour terminer."){
+  const ov=document.getElementById("overlay"); ov.style.display="grid";
+  document.getElementById("ovnote").textContent=note;
+}
+// Bouton "Terminer" de la barre : ouvre aussi le compte-rendu (obligatoire).
+function finishLab(){ if(!done && !confirm("Terminer l'épreuve ? Tu devras remplir un court compte-rendu."))return; openReport(); }
+function openReport(){ document.getElementById("overlay").style.display="none"; document.getElementById("reportForm").style.display="block"; }
+function closeReport(){ document.getElementById("reportForm").style.display="none"; if(done){ document.getElementById("overlay").style.display="grid"; } }
+async function submitReport(btn){
+  const diag=document.getElementById("rp_diag").value.trim(), impr=document.getElementById("rp_impr").value.trim();
+  const msg=document.getElementById("rp_msg");
+  if(diag.length<3||impr.length<3){ msg.textContent="Merci de remplir le diagnostic et les pistes d'amélioration."; return; }
+  btn.disabled=true; btn.textContent="Envoi…"; msg.textContent="";
+  clearInterval(checkTimer);
+  try{ const r=await fetch("/api/lab/"+token+"/finish",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({diagnostic:diag,improvements:impr})});
+    const d=await r.json(); if(!r.ok) throw new Error(d.error||"envoi impossible");
+    document.getElementById("termwrap").innerHTML='<div style="display:grid;place-items:center;min-height:300px;color:var(--muted);text-align:center"><div><h2>Épreuve terminée</h2><p class="muted">Compte-rendu enregistré. Tu peux fermer cet onglet. Merci !</p></div></div>';
+  }catch(e){ msg.textContent=e.message; btn.disabled=false; btn.textContent="Valider et terminer"; }
+}
+function startTimer(exp){ const t=document.getElementById("timer"); const tick=()=>{ const ms=exp-Date.now(); if(ms<=0){ t.textContent="00:00"; clearInterval(iv); clearInterval(checkTimer); document.getElementById("resetBtn").disabled=true; if(!done){ document.getElementById("ovtitle").textContent="Temps écoulé"; document.getElementById("ovmsg").textContent="L'environnement est fermé. Tu peux encore envoyer ton compte-rendu."; showSuccess(""); done=true; } return; } const m=Math.floor(ms/60000), s=Math.floor((ms%60000)/1000); t.textContent=String(m).padStart(2,"0")+":"+String(s).padStart(2,"0"); }; const iv=setInterval(tick,1000); tick(); }
+async function resetLab(btn){
+  if(!confirm("Réinitialiser l'environnement ? Tout ton travail en cours sera perdu et tu repartiras d'un serveur neuf (le temps restant ne change pas)."))return;
+  const old=btn.textContent; btn.textContent="Réinitialisation…"; btn.disabled=true;
+  try{ const r=await fetch("/api/lab/"+token+"/reset",{method:"POST"}); const d=await r.json(); if(!r.ok) throw new Error(d.error||"échec");
+    await openTerminal(); btn.textContent=old; btn.disabled=false;
+  }catch(e){ alert("Réinitialisation impossible : "+e.message); btn.textContent=old; btn.disabled=false; }
+}
+init();
+</script></body></html>

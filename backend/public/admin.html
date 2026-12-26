@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="fr" data-app="testatus" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Testatus — épreuves techniques</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%234b3a9b'/%3E%3Ctext x='16' y='23.5' font-family='sans-serif' font-size='21' font-weight='700' text-anchor='middle' fill='%23fff'%3ET%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/suite/suite.css">
+<script src="/suite/suite.js"></script>
+<link rel="stylesheet" href="/suite/vendor/asciinema-player-3.6.3.css">
+<script src="/suite/vendor/asciinema-player-3.6.3.min.js"></script>
+<style>
+  html{ scroll-behavior:smooth; } .content > .card{ scroll-margin-top:16px; }
+  .row > input{ flex:1; min-width:160px; margin-bottom:0; } .linkbox{ display:flex; gap:8px; margin-top:8px; } .linkbox input{ margin:0; font-family:var(--mono); font-size:13.5px; }
+  .playerbox{ max-width:960px; margin:0 auto; overflow:hidden; border-radius:8px; background:var(--surface); } .playerbox .card-head{ margin:0; padding:12px 16px; }
+  @media (max-width:900px){ .content > .card{ scroll-margin-top:112px; } }
+  @media (prefers-reduced-motion:reduce){ html{ scroll-behavior:auto; } }
+</style>
+</head><body>
+
+<div id="login" class="login-wrap">
+  <button class="ghost themetoggle" onclick="toggleTheme()">Mode sombre</button>
+  <div class="login">
+    <div class="brand"><span class="logo">T</span><div><div class="wordmark">Testatus</div><div class="sub">Épreuves techniques</div></div></div>
+    <div class="card">
+      <h2>Espace examinateur</h2>
+      <label>E-mail</label><input id="li_email" autocomplete="username">
+      <label>Mot de passe</label><input id="li_pass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+      <button class="btn block" onclick="doLogin()">Connexion</button>
+      <div id="li_msg" class="msg"></div>
+    </div>
+  </div>
+</div>
+
+<div id="pwchange" class="login-wrap hidden">
+  <div class="login">
+    <div class="brand"><span class="logo">T</span><div><div class="wordmark">Testatus</div><div class="sub">Nouveau mot de passe</div></div></div>
+    <div class="card">
+      <h2>Changer mon mot de passe</h2>
+      <p class="muted sm" style="margin-bottom:10px">12 caractères minimum, avec majuscule, minuscule, chiffre et caractère spécial.</p>
+      <label>Mot de passe actuel</label><input id="pw_cur" type="password" autocomplete="current-password">
+      <label>Nouveau mot de passe</label><input id="pw_new" type="password" autocomplete="new-password">
+      <label>Confirmer</label><input id="pw_new2" type="password" autocomplete="new-password" onkeydown="if(event.key==='Enter')doChangePw()">
+      <button class="btn block" onclick="doChangePw()">Valider</button>
+      <button class="ghost block" style="margin-top:8px" onclick="showPw(false)">Annuler</button>
+      <div id="pw_msg" class="msg"></div>
+    </div>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <div class="topbar"><span class="logo">T</span><span class="wordmark">Testatus</span><span id="roleBadge" class="tag"></span><nav class="nav" aria-label="Rubriques"><a class="navitem" href="#s-create">Nouvelle épreuve</a><a class="navitem" href="#s-sessions">Sessions actives</a><a class="navitem" href="#s-rec">Enregistrements</a><a class="navitem admin-only" href="#s-system">État système</a><a class="navitem admin-only" href="#s-stats">Statistiques</a><a class="navitem admin-only" href="#s-users">Comptes</a><a class="navitem admin-only" href="#s-smtp">E-mail</a></nav><span class="spacer"></span><span id="whoami" class="sm"></span><button class="ghost" id="themeBtn" onclick="toggleTheme()">Mode sombre</button><button class="ghost" id="pwBtn" onclick="showPw(true)">Mot de passe</button><button class="ghost" onclick="logout()">Quitter</button></div>
+  <div class="content">
+    <div class="card" id="s-create">
+      <h3 style="margin-bottom:14px">Créer une épreuve pour un candidat</h3>
+      <div class="row">
+        <div class="field"><label>Scénario</label><select id="sc"></select></div>
+        <div class="field" style="max-width:130px"><label>Durée (min)</label><input id="ttl" type="number" value="60" min="5" max="60"></div>
+        <div class="field"><label>Candidat (repère)</label><input id="lbl" placeholder="ex. Dupont — poste DevOps"></div>
+        <button class="btn" onclick="createSession(this)">Générer le lien</button>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer"><input type="checkbox" id="deferred" style="width:auto;margin:0"> <span>Démarrage différé — le chrono ne démarre qu'au premier accès du candidat</span></label>
+      <div id="quotaNote" class="muted sm" style="margin-top:8px"></div>
+      <div id="created" class="msg"></div>
+    </div>
+    <div class="card" id="s-sessions">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0">Sessions actives</h3><button class="ghost" onclick="loadSessions()">Actualiser</button></div>
+      <div id="sessions" class="muted" style="margin-top:12px">…</div>
+    </div>
+    <div class="card admin-only" id="s-system">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0">État système</h3>
+        <div><button class="ghost" onclick="loadSystem()">Actualiser</button> <button class="ghost" onclick="purgeAll(this)" style="color:var(--danger)">Tout détruire</button></div></div>
+      <div id="system" class="muted sm" style="margin-top:12px">…</div>
+    </div>
+    <div class="card" id="s-rec">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0">Enregistrements de session</h3><button class="ghost" onclick="loadRecordings()">Actualiser</button></div>
+      <div class="muted sm" style="margin-top:4px">Relecture (temps morts sautés) et téléchargement. Suppression automatique après 2 semaines.</div>
+      <div id="recordings" class="muted" style="margin-top:12px">…</div>
+    </div>
+    <div class="card admin-only" id="s-stats">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0">Statistiques par scénario</h3><button class="ghost" onclick="loadStats()">Actualiser</button></div>
+      <div id="stats" class="muted sm" style="margin-top:12px">…</div>
+    </div>
+    <div class="card admin-only" id="s-users">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0">Comptes examinateurs</h3><button class="ghost" onclick="loadUsers()">Actualiser</button></div>
+      <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">
+        <input id="nu_email" type="email" placeholder="email@exemple.fr" style="flex:1;min-width:220px">
+        <button class="btn" onclick="createUser(this)">Créer le compte</button>
+      </div>
+      <div class="muted sm" style="margin-top:6px">Un <b>lien d'activation</b> est envoyé à cet e-mail (valable 48 h) : l'utilisateur y définit lui-même son mot de passe. Il pourra créer 3 liens maximum et ne verra pas l'interface admin. Si le SMTP n'est pas configuré, le lien s'affiche ici.</div>
+      <div id="userMsg" class="msg"></div>
+      <div id="users" class="muted" style="margin-top:12px">…</div>
+    </div>
+    <div class="card admin-only" id="s-smtp">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0">Réglages e-mail (SMTP)</h3><button class="ghost" onclick="loadSmtp()">Recharger</button></div>
+      <div class="muted sm" style="margin:8px 0">OVH : ssl0.ovh.net:465 · Gmail : smtp.gmail.com:465 (mot de passe d'application).</div>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><input id="sm_host" placeholder="serveur"><input id="sm_port" type="number" placeholder="465" style="width:90px"></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><input id="sm_user" placeholder="utilisateur"><input id="sm_pass" type="password" placeholder="mot de passe"></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><input id="sm_from" placeholder="De (expéditeur)"></div>
+      <div class="row" style="margin-top:10px"><button class="btn" onclick="saveSmtp(this)">Enregistrer</button><button class="ghost" onclick="testSmtp(this)">Tester</button><span id="smtpMsg" class="msg" style="margin-left:8px"></span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modale de relecture (n'affecte pas la mise en page de la page) -->
+<div id="playerModal" style="display:none;position:fixed;inset:0;background:rgb(10 14 16 / .72);z-index:50;padding:24px;overflow:auto">
+  <div class="playerbox" role="dialog" aria-modal="true" aria-labelledby="playerTitle">
+    <div class="card-head">
+      <b id="playerTitle" style="font-size:14px">Relecture</b>
+      <button class="ghost" onclick="closePlayer()">Fermer</button>
+    </div>
+    <div id="player" style="padding:12px;background:#15171b"></div>
+    <div class="muted sm" style="padding:8px 16px 14px">Les temps morts (&gt; 2 s) sont automatiquement raccourcis.</div>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+function applyTheme(t){ document.documentElement.dataset.theme=t; localStorage.setItem("testatus_theme",t); document.querySelectorAll(".themetoggle,#themeBtn").forEach(b=>b.textContent=t==="dark"?"Mode clair":"Mode sombre"); }
+function toggleTheme(){ applyTheme(document.documentElement.dataset.theme==="dark"?"light":"dark"); }
+applyTheme(localStorage.getItem("testatus_theme")||"light");
+const fullLink=l=>new URL(l,location.origin).href; // PUBLIC_URL vide : lien relatif
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let TOKEN=localStorage.getItem("testatus_token")||""; let ME={role:"admin"};
+async function api(p,o={}){ const r=await fetch("/api"+p,{method:o.method||"GET",headers:{"Content-Type":"application/json",...(TOKEN?{Authorization:"Bearer "+TOKEN}:{})},body:o.body?JSON.stringify(o.body):undefined}); if(r.status===401){logout();throw new Error("Session expirée");} const d=await r.json().catch(()=>({})); if(!r.ok)throw new Error(d.error||("Erreur "+r.status)); return d; }
+async function doLogin(){ const m=$("#li_msg"); try{ const d=await api("/login",{method:"POST",body:{email:$("#li_email").value.trim(),password:$("#li_pass").value}}); TOKEN=d.token; localStorage.setItem("testatus_token",TOKEN);
+  boot(); }catch(e){ m.className="msg err"; m.textContent=e.message; } }
+function showPw(on){ for(const id of ["#pw_cur","#pw_new","#pw_new2"]) $(id).value=""; $("#pw_msg").textContent=""; $("#pwchange").classList.toggle("hidden",!on); $("#app").classList.toggle("hidden",on); }
+async function doChangePw(){ const m=$("#pw_msg"); const a=$("#pw_new").value, b=$("#pw_new2").value;
+  if(a!==b){ m.className="msg err"; m.textContent="Les deux mots de passe diffèrent."; return; }
+  try{ await api("/change-password",{method:"POST",body:{current:$("#pw_cur").value,newPassword:a}}); showPw(false); alert("Mot de passe changé."); }
+  catch(e){ m.className="msg err"; m.textContent=e.message; } }
+function logout(){ TOKEN=""; localStorage.removeItem("testatus_token"); $("#app").classList.add("hidden"); $("#pwchange").classList.add("hidden"); $("#login").classList.remove("hidden"); }
+async function boot(){ try{
+    ME=await api("/me");
+    const isAdmin=ME.role==="admin";
+    document.querySelectorAll(".admin-only").forEach(el=>el.style.display=isAdmin?"":"none");
+    $("#roleBadge").textContent=isAdmin?"admin":"examinateur"; $("#whoami").textContent=ME.email||""; $("#pwBtn").classList.toggle("hidden",isAdmin);
+    $("#quotaNote").textContent=isAdmin?"":`Tu peux créer ${ME.maxLinks} liens maximum.`;
+    const {scenarios}=await api("/scenarios"); $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
+    $("#sc").innerHTML=scenarios.map(s=>`<option value="${s.id}">${esc(s.name)} — ${esc(s.category)} (${esc(s.difficulty)})</option>`).join("");
+    loadSessions(); loadRecordings(); if(isAdmin){ loadUsers(); loadSmtp(); loadStats(); } }catch{ logout(); } }
+async function createSession(btn){ btn.disabled=true; const out=$("#created");
+  try{ const deferred=$("#deferred").checked; const s=await api("/sessions",{method:"POST",body:{scenarioId:$("#sc").value,ttlMin:parseInt($("#ttl").value,10),label:$("#lbl").value.trim(),deferred}});
+    const url=new URL(s.url,location.origin).href;
+    out.className="msg ok"; out.innerHTML=`Lien candidat prêt${deferred?" (démarrage au 1er accès)":""} :<div class="linkbox"><input value="${esc(url)}" readonly onclick="this.select()"><button class="ghost sm" onclick="copyLink(${jsArg(url)},this)">Copier</button></div>`;
+    loadSessions();
+  }catch(e){ out.className="msg err"; out.textContent=e.message; } btn.disabled=false; }
+function copyLink(url,btn){ navigator.clipboard.writeText(url).then(()=>{ if(btn){ const o=btn.textContent; btn.textContent="Copié ✓"; setTimeout(()=>btn.textContent=o,1500); } }).catch(()=>{ prompt("Copie ce lien :",url); }); }
+async function loadSessions(){ const el=$("#sessions"); try{ const {sessions}=await api("/sessions");  el.innerHTML=sessions.length?`<table><thead><tr><th>Candidat</th><th>Scénario</th><th>État</th><th>Disque</th><th>Expire</th><th></th></tr></thead><tbody>${sessions.map(s=>`<tr>
+    <td>${esc(s.label||"—")}</td><td class="mono sm">${esc(s.scenarioId)}</td><td><span class="pill">${esc(s.state)}</span></td>
+    <td class="sm">${((s.sizeRw||0)/1e6).toFixed(0)} Mo</td>
+    <td class="sm">${s.pending?`au 1er accès<br><span class="muted" style="font-size:13px">valide jusqu'au ${new Date(s.createdAt+30*24*3600*1000).toLocaleDateString("fr-FR")}</span>`:(s.expires?new Date(s.expires).toLocaleTimeString("fr-FR"):"—")}</td>
+    <td style="text-align:right"><a class="sm" href="#" onclick="copyLink(location.origin+'/lab/${s.token}',this);return false">copier</a> · <a class="sm" href="#" onclick="sendLink('${s.token}',this);return false">envoyer par e-mail</a> · <a class="sm" href="/lab/${s.token}" target="_blank">ouvrir</a> · <a class="sm" href="#" onclick="killS('${s.token}');return false" style="color:var(--danger)">détruire</a></td></tr>`).join("")}</tbody></table>`:'<div class="muted sm">Aucune session active.</div>';
+  }catch(e){ el.innerHTML=`<span class="err sm">${esc(e.message)}</span>`; } loadSystem(); }
+async function killS(t){ if(!confirm("Détruire cette session ?"))return; await api("/sessions/"+t,{method:"DELETE"}); loadSessions(); }
+const gb=(b)=>((b||0)/1e9).toFixed(2)+" Go";
+async function loadSystem(){ const el=$("#system"); if(!el||ME.role!=="admin") return; try{ const s=await api("/system");
+  if(s.error){ el.innerHTML=`<span class="err">${esc(s.error)}</span>`; return; }
+  el.innerHTML=`Conteneurs candidats en cours : <b>${s.sessions}</b> · disque des sessions : <b>${gb(s.sessionsDiskBytes)}</b><br>Images Docker : ${gb(s.imagesBytes)} · volumes : ${gb(s.volumesBytes)}`;
+  }catch(e){ el.innerHTML=`<span class="err">${esc(e.message)}</span>`; } }
+async function purgeAll(btn){ if(!confirm("Détruire TOUTES les sessions candidates en cours ?"))return; btn.disabled=true; try{ const r=await api("/purge",{method:"POST"}); alert(`${r.removed} session(s) détruite(s).`); }catch(e){ alert(e.message); } btn.disabled=false; loadSessions(); }
+
+let PLAYER=null;
+function fmtSize(b){ return b<1024?b+" o":(b/1024).toFixed(0)+" Ko"; }
+async function createUser(btn){ btn.disabled=true; const m=$("#userMsg"); const email=$("#nu_email").value.trim();
+  try{ const r=await api("/users",{method:"POST",body:{email}});
+    m.className="msg ok";
+    m.innerHTML=r.emailed ? `Compte créé : lien d'activation <b>envoyé par e-mail</b> à ${esc(r.email)}.`
+      : `Compte créé pour <b>${esc(r.email)}</b>. ${r.mailError?`(envoi mail impossible : ${esc(r.mailError)}) `:""}Lien d'activation à transmettre :<div class="linkbox"><input value="${esc(fullLink(r.link))}" readonly onclick="this.select()"><button class="ghost sm" onclick="copyLink(${jsArg(fullLink(r.link))},this)">Copier</button></div>`;
+    $("#nu_email").value=""; loadUsers(); }
+  catch(e){ m.className="msg err"; m.textContent=e.message; } btn.disabled=false; }
+async function resetUser(email){ if(!confirm("Renvoyer un lien d'activation à "+email+" ? Son mot de passe actuel sera invalidé."))return;
+  try{ const r=await api("/users/"+encodeURIComponent(email)+"/reset",{method:"POST"}); const m=$("#userMsg");
+    m.className="msg ok";
+    m.innerHTML=r.emailed ? `Nouveau lien d'activation <b>envoyé</b> à ${esc(r.email)}.`
+      : `Nouveau lien pour <b>${esc(r.email)}</b> :<div class="linkbox"><input value="${esc(fullLink(r.link))}" readonly onclick="this.select()"><button class="ghost sm" onclick="copyLink(${jsArg(fullLink(r.link))},this)">Copier</button></div>`;
+    loadUsers(); }catch(e){ alert(e.message); } }
+async function delUser(email){ if(!confirm("Supprimer le compte "+email+" ?"))return; try{ await api("/users/"+encodeURIComponent(email),{method:"DELETE"}); loadUsers(); }catch(e){ alert(e.message); } }
+
+async function loadSmtp(){ try{ const s=await api("/settings/smtp"); $("#sm_host").value=s.host||""; $("#sm_port").value=s.port||465; $("#sm_user").value=s.user||""; $("#sm_from").value=s.from||""; $("#sm_pass").placeholder=s.passSet?"•••• (laisser vide pour conserver)":"mot de passe"; }catch{} }
+async function saveSmtp(btn){ btn.disabled=true; const m=$("#smtpMsg"); const body={host:$("#sm_host").value.trim(),port:+$("#sm_port").value,user:$("#sm_user").value.trim(),from:$("#sm_from").value.trim(),...($("#sm_pass").value?{pass:$("#sm_pass").value}:{})};
+  try{ await api("/settings/smtp",{method:"PUT",body}); m.className="msg ok"; m.textContent="Enregistré."; $("#sm_pass").value=""; loadSmtp(); }catch(e){ m.className="msg err"; m.textContent=e.message; } btn.disabled=false; }
+async function testSmtp(btn){ btn.disabled=true; const m=$("#smtpMsg"); m.className="msg"; m.textContent="Envoi…"; try{ await api("/settings/smtp/test",{method:"POST",body:{to:ME.email}}); m.className="msg ok"; m.textContent="E-mail de test envoyé."; }catch(e){ m.className="msg err"; m.textContent=e.message; } btn.disabled=false; }
+
+async function loadUsers(){ const el=$("#users"); try{ const {users}=await api("/users");
+  el.innerHTML=users.length?`<table><thead><tr><th>E-mail</th><th>Statut</th><th>Liens max</th><th></th></tr></thead><tbody>${users.map(u=>`<tr>
+    <td class="sm">${esc(u.email)}</td>
+    <td class="sm">${u.status==="active"?'<span style="color:var(--success)">actif</span>':'<span class="tag">à activer</span>'}</td>
+    <td class="sm">${u.maxLinks}</td>
+    <td style="text-align:right"><a class="sm" href="#" onclick="resetUser(${jsArg(u.email)});return false">renvoyer lien</a> · <a class="sm" href="#" onclick="delUser(${jsArg(u.email)});return false" style="color:var(--danger)">supprimer</a></td></tr>`).join("")}</tbody></table>`:'<div class="muted sm">Aucun compte examinateur.</div>';
+  }catch(e){ el.innerHTML=`<span class="err sm">${esc(e.message)}</span>`; } }
+async function sendLink(token, el){ const to=prompt("Adresse e-mail du candidat :"); if(!to)return; const old=el.textContent; el.textContent="…";
+  try{ await api("/sessions/"+token+"/send-mail",{method:"POST",body:{to}}); el.textContent="envoyé"; setTimeout(()=>el.textContent=old,2000); }
+  catch(e){ alert("Erreur envoi : "+e.message); el.textContent=old; } }
+
+async function loadStats(){ const el=$("#stats"); try{ const {stats,totalSessions}=await api("/stats");
+  el.innerHTML=!stats.length?'<div class="muted sm">Aucune donnée (pas encore d\'enregistrement).</div>':`
+    <div class="muted sm" style="margin-bottom:10px">Total sessions enregistrées : <b>${totalSessions}</b></div>
+    <table><thead><tr><th>Scénario</th><th>Sessions</th><th>Avec compte-rendu</th><th>Taux</th><th>Taille moy.</th></tr></thead><tbody>
+    ${stats.map(s=>`<tr>
+      <td class="sm">${esc(s.name)}</td>
+      <td class="sm">${s.total}</td>
+      <td class="sm">${s.withReport}</td>
+      <td class="sm"><div style="display:flex;align-items:center;gap:6px"><div style="width:60px;height:6px;border-radius:3px;background:var(--surface-2)"><div style="width:${s.completionRate}%;height:100%;border-radius:3px;background:var(--${s.completionRate>=80?'success':s.completionRate>=50?'warn':'danger'})"></div></div>${s.completionRate}%</div></td>
+      <td class="sm">${s.avgSizeKb} Ko</td></tr>`).join("")}
+    </tbody></table>`;
+  }catch(e){ el.innerHTML=`<span class="err sm">${esc(e.message)}</span>`; } }
+async function loadRecordings(){ const el=$("#recordings"); try{ const {recordings}=await api("/recordings");  el.innerHTML=recordings.length?`<table><thead><tr><th>Session</th><th>Taille</th><th>Date</th><th></th></tr></thead><tbody>${recordings.map(r=>`<tr>
+    <td class="sm">${esc(r.title||r.id.slice(0,12))}</td>
+    <td class="sm">${fmtSize(r.size)}</td>
+    <td class="sm">${r.mtime?new Date(r.mtime).toLocaleString("fr-FR"):"—"}</td>
+    <td style="text-align:right">${r.report?`<a class="sm" href="#" onclick="showReport(${jsArg(r.report)});return false" style="color:var(--success)">compte-rendu</a> · `:""}<a class="sm" href="#" onclick="playRec('${r.id}');return false">relire</a> · <a class="sm" href="#" onclick="downloadRec('${r.id}','html');return false">HTML</a> · <a class="sm" href="#" onclick="downloadRec('${r.id}','cast');return false">.cast</a> · <a class="sm" href="#" onclick="delRec('${r.id}');return false" style="color:var(--danger)">supprimer</a></td></tr>`).join("")}</tbody></table>`:'<div class="muted sm">Aucun enregistrement.</div>';
+  }catch(e){ el.innerHTML=`<span class="err sm">${esc(e.message)}</span>`; } }
+async function playRec(id){
+  const modal=$("#playerModal"), box=$("#player");
+  modal.style.display="block"; box.innerHTML='<div class="muted sm" style="padding:20px">Chargement…</div>';
+  try{
+    const res=await fetch("/api/recordings/"+id+"/cast",{headers:{Authorization:"Bearer "+TOKEN}});
+    if(!res.ok) throw new Error("lecture impossible"); const cast=await res.text();
+    box.innerHTML=""; if(PLAYER&&PLAYER.dispose){ try{PLAYER.dispose();}catch{} }
+    PLAYER=AsciinemaPlayer.create({data:cast}, box, { idleTimeLimit:2, speed:1, fit:"width", terminalFontSize:"14px" });
+  }catch(e){ box.innerHTML=`<span class="err sm" style="padding:20px;display:block">${esc(e.message)}</span>`; }
+}
+async function downloadRec(id,fmt){
+  const ext=fmt==="html"?"html":"cast"; const url="/api/recordings/"+id+"/"+(fmt==="html"?"html":"download");
+  try{ const res=await fetch(url,{headers:{Authorization:"Bearer "+TOKEN}}); if(!res.ok)throw new Error("téléchargement impossible");
+    const blob=await res.blob(); const u=URL.createObjectURL(blob); const a=document.createElement("a"); a.href=u; a.download=id.slice(0,8)+"."+ext; a.click(); URL.revokeObjectURL(u);
+  }catch(e){ alert(e.message); }
+}
+function closePlayer(){ if(PLAYER&&PLAYER.dispose){ try{PLAYER.dispose();}catch{} PLAYER=null; } $("#player").innerHTML=""; $("#playerModal").style.display="none"; }
+function showReport(rep){
+  const when=rep.at?new Date(rep.at).toLocaleString("fr-FR"):"";
+  const box=$("#player"); $("#playerTitle").textContent="Compte-rendu du candidat"+(when?" — "+when:"");
+  box.innerHTML=`<div style="padding:16px;max-width:720px;color:var(--text)">
+    <h3 style="margin:0 0 6px">Diagnostic</h3><div style="white-space:pre-wrap;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:13.5px">${esc(rep.diagnostic||"—")}</div>
+    <h3 style="margin:16px 0 6px">Pistes d'amélioration</h3><div style="white-space:pre-wrap;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:13.5px">${esc(rep.improvements||"—")}</div>
+  </div>`;
+  $("#playerModal").style.display="block";
+}
+async function delRec(id){ if(!confirm("Supprimer cet enregistrement ?"))return; await api("/recordings/"+id,{method:"DELETE"}); closePlayer(); loadRecordings(); }
+if(TOKEN) boot(); else $("#login").classList.remove("hidden");
+</script></body></html>

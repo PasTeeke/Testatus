@@ -1,0 +1,50 @@
+name: testatus
+services:
+  backend:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    container_name: testatus
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DOCKER_HOST: tcp://filtre:2375
+      PORT: 5000
+      DATA_DIR: /data
+      LAB_NETWORK: testatus_lab
+    volumes:
+      - testatus_rec:/rec
+      - testatus_data:/data
+      - ./lab:/app/lab:ro
+    ports: ["${BIND_IP:-127.0.0.1}:5000:5000"]
+    # testatus_lab est interne : sans second réseau, Docker ne publie pas le port 5000.
+    networks: [testatus_lab, testatus_egress, docker]
+    depends_on: [aptcache, filtre]
+  aptcache:
+    build: { context: ., dockerfile: lab/aptcache/Dockerfile }
+    container_name: testatus-aptcache
+    restart: unless-stopped
+    volumes:
+      - testatus_aptcache:/var/cache/apt-cacher-ng
+    networks: [testatus_lab, testatus_egress]
+  # Seul conteneur relié à Docker. Il refuse tout ordre absent de backend/src/filtre.js.
+  filtre:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    container_name: testatus-filtre
+    command: ["node", "src/filtre.js"]
+    restart: unless-stopped
+    environment:
+      LAB_NETWORK: testatus_lab
+      LAB_ALLOW_SYSTEMD: ${LAB_ALLOW_SYSTEMD:-false}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [docker]
+networks:
+  docker: { internal: true }   # backend et filtre seulement
+  testatus_lab: { name: testatus_lab, internal: true }
+  testatus_egress: { name: testatus_egress }
+volumes:
+  testatus_aptcache: { name: testatus_aptcache }
+  testatus_rec: { name: testatus_rec }
+  testatus_data: { name: testatus_data }

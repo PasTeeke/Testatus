@@ -1,0 +1,9 @@
+[Unit]
+Description=Terminal web Testatus
+After=network.target testatus-break.service
+Wants=testatus-break.service
+[Service]
+ExecStart=/usr/local/bin/run-ttyd.sh
+Restart=always
+[Install]
+WantedBy=multi-user.target
