@@ -4,7 +4,30 @@ Testatus fait passer des épreuves Linux. L'examinateur choisit une panne et env
 
 ![Espace examinateur : création d'une épreuve, sessions et enregistrements](docs/images/testatus-tableau.jpg)
 
-Sommaire : [Épreuves](#épreuves-fournies) · [Installer](#installer) · [Faire passer une épreuve](#faire-passer-une-épreuve) · [Ouvrir l'accès](#ouvrir-laccès) · [Configurer](#configurer) · [Comptes](#comptes) · [Ajouter une épreuve](#ajouter-une-épreuve) · [Sauvegarder](#sauvegarder-et-restaurer) · [Mettre à jour](#mettre-à-jour) · [Dépannage](#dépannage) · [Sécurité](#sécurité)
+## Sommaire
+
+- [Épreuves fournies](#épreuves-fournies)
+- [Cas d'usage](#cas-dusage)
+- [Comment ça marche](#comment-ça-marche)
+- [Installer](#installer)
+- [Faire passer une épreuve](#faire-passer-une-épreuve)
+- [Visite guidée](#visite-guidée)
+- [Ouvrir l'accès](#ouvrir-laccès)
+- [Configurer](#configurer)
+- [Comptes](#comptes)
+- [Ajouter une épreuve](#ajouter-une-épreuve)
+- [Sauvegarder et restaurer](#sauvegarder-et-restaurer)
+- [Mettre à jour](#mettre-à-jour)
+- [Arrêter ou désinstaller](#arrêter-ou-désinstaller)
+- [API](#api)
+- [Dépannage](#dépannage)
+- [Questions fréquentes](#questions-fréquentes)
+- [Sécurité](#sécurité)
+- [Commandes utiles](#commandes-utiles)
+- [Contenu du dépôt](#contenu-du-dépôt)
+- [Glossaire](#glossaire)
+- [Travailler sur le code](#travailler-sur-le-code)
+- [Licence](#licence)
 
 ## Épreuves fournies
 
@@ -28,6 +51,64 @@ Sommaire : [Épreuves](#épreuves-fournies) · [Installer](#installer) · [Faire
 | Sécurité | Certificat invalide | moyen |
 
 Chaque épreuve se corrige seule : une commande vérifie que la panne est réparée. Les deux épreuves systemd sont coupées au départ (voir [Sécurité](#sécurité)).
+
+### Sujets donnés aux candidats
+
+| Identifiant | Sujet |
+|---|---|
+| `web-502` | Le site sur http://localhost/ est inaccessible. Rétablis un code HTTP 200. |
+| `web-403` | Le site sur http://localhost/ répond 403. Le contenu est présent sur le serveur. Rétablis un accès normal (HTTP 200). |
+| `app-500` | L'application sur http://localhost:8080/ retourne une erreur 500. Rends-la fonctionnelle (HTTP 200). |
+| `linux-cron` | Un job automatique est censé s'exécuter chaque minute, mais il ne produit aucun résultat. Trouve pourquoi et fais en sorte qu'il fonctionne correctement. |
+| `proc-hog` | Le serveur est très lent et les ressources semblent épuisées. Identifie la cause et rétablis des performances normales durablement. |
+| `net-port` | Une API est supposée répondre sur http://localhost:8080/ mais la requête échoue. Rends le service joignable. |
+| `dns-hosts` | curl http://api.interne.lab/ doit renvoyer 'pong' mais la requête échoue. Rétablis la communication. |
+| `fw-block` | Le service sur le port 8080 tourne, mais il est injoignable depuis le réseau. Rétablis l'accès. |
+| `sd-unit` | Le service siteweb ne fonctionne pas. Le site sur http://localhost/ doit être accessible (HTTP 200). |
+| `sd-masked` | nginx ne démarre pas et toutes les tentatives de démarrage échouent. Rétablis le service web (HTTP 200 sur http://localhost/). |
+| `prod-rm` | Le site web est tombé après une opération de maintenance. Rétablis un service web fonctionnel (HTTP 200). |
+| `prod-sudoers` | Plus aucun utilisateur ne peut exécuter de commandes avec les droits élevés. Tu interviens en root. Rétablis le fonctionnement normal. |
+| `ssh-config` | L'équipe ne peut plus accéder au serveur à distance. Le service est démarré. Rétablis un accès fonctionnel pour l'utilisateur 'candidat'. |
+| `log-intrusion` | Le système de surveillance remonte une activité anormale sur le serveur web. Analyse les journaux, identifie la source et prends les mesures nécessaires pour la bloquer. Le site doit rester accessible. |
+| `disk-full` | L'application refuse de démarrer et ne répond pas sur http://localhost:8080/. Diagnostique, résous le problème et rends le service disponible. |
+| `ssl-expired` | Le site HTTPS est inaccessible. Aucune requête n'aboutit sur https://localhost/. Rétablis le service. |
+
+## Cas d'usage
+
+**Recruter un administrateur système.** Envoyez deux liens : une épreuve facile pour la prise en main, puis une moyenne. Relisez la session avant l'entretien et partez de ce que la personne a fait.
+
+**Former une équipe.** Donnez la même panne à tous, puis comparez les démarches à partir des enregistrements.
+
+**S'entraîner seul.** Créez une épreuve et jouez-la. Vous pouvez la remettre à zéro autant de fois que nécessaire.
+
+**Travaux pratiques.** Un lien par élève, sans installation sur leurs machines. Comptez 512 Mo de mémoire par élève.
+
+## Comment ça marche
+
+```mermaid
+flowchart LR
+  E[Examinateur] --> T[testatus<br>interface, API, enregistrement]
+  C[Candidat] -->|lien, terminal web| T
+  T --> F[testatus-filtre]
+  F --> D[Docker]
+  D --> X[Conteneur de l'épreuve]
+  X --> K[testatus-aptcache]
+```
+
+1. La création d'un lien réserve une session. Avec le démarrage différé, le conteneur naît à la première ouverture.
+2. Le conteneur démarre, et son script `break.sh` installe la panne.
+3. Le terminal du navigateur est relié au conteneur, et tout ce qui s'affiche est enregistré.
+4. Une commande de contrôle vérifie la réparation.
+5. À la fin du temps, le conteneur est supprimé. L'enregistrement reste.
+
+| Conteneur | Rôle | Port | Données |
+|---|---|---|---|
+| `testatus` | Interface, API, enregistrements | 5000, sur la machine seulement | Volumes `testatus_rec` et `testatus_data` |
+| `testatus-filtre` | Seul à parler à Docker | aucun | aucune |
+| `testatus-aptcache` | Cache des paquets pour `apt install` | aucun | Volume `testatus_aptcache` |
+| Un par session | Le serveur en panne | aucun | Effacé à la fin |
+
+Les limites d'un conteneur se règlent dans `.env` : voir [Configurer](#configurer).
 
 ## Installer
 
@@ -82,6 +163,63 @@ Dans le terminal, Ctrl+V, Ctrl+Maj+V ou Maj+Inser collent. Sélectionner du text
 Un enregistrement se télécharge au format asciinema (`.cast`) ou en page HTML lisible sans réseau. Il est supprimé après deux semaines. Prévenez les candidats que la session est enregistrée.
 
 Essayez une épreuve vous-même avant le premier vrai examen, depuis le réseau d'un candidat.
+
+### Lire une session
+
+Le résultat dit si la panne est réparée. L'enregistrement dit comment :
+
+- la personne lit-elle les journaux avant de modifier ?
+- vérifie-t-elle son hypothèse, ou essaie-t-elle au hasard ?
+- contrôle-t-elle le résultat après la correction ?
+- le compte-rendu décrit-il la cause, ou seulement la commande tapée ?
+
+Un échec avec une bonne démarche vaut souvent mieux qu'une réussite par chance. Donnez la même épreuve et la même durée à tous les candidats d'un poste.
+
+## Visite guidée
+
+Les captures montrent des données fictives.
+
+### Espace examinateur
+
+![Espace examinateur : création d'épreuve et sessions](docs/images/testatus-tableau.jpg)
+
+Tout tient sur une page : créer une épreuve, suivre les sessions en cours, relire les enregistrements.
+
+### Ce que voit le candidat
+
+![Page du candidat : sujet, chrono et terminal](docs/images/testatus-candidat.jpg)
+
+Le sujet, le temps restant et un vrai terminal. Le candidat n'installe rien.
+
+### Compte-rendu
+
+![Compte-rendu demandé au candidat](docs/images/testatus-compte-rendu.jpg)
+
+À la fin, le candidat explique ce qu'il a trouvé et corrigé. Une réparation sans explication se voit tout de suite.
+
+### Enregistrements
+
+![Liste des sessions enregistrées](docs/images/testatus-enregistrements.jpg)
+
+Chaque session reste deux semaines, avec son résultat et le compte-rendu.
+
+### Relecture
+
+![Relecture d'une session dans le terminal](docs/images/testatus-relecture.jpg)
+
+La session se rejoue comme une vidéo, en texte. Le format `.cast` se lit aussi avec asciinema.
+
+### Statistiques
+
+![Réussite et temps par épreuve](docs/images/testatus-statistiques.jpg)
+
+Le taux de réussite et la durée par épreuve aident à choisir la suivante.
+
+### Mode sombre
+
+![L'espace examinateur en mode sombre](docs/images/testatus-sombre.jpg)
+
+Le bouton en bas du menu change de thème. Le choix est gardé dans le navigateur.
 
 ## Ouvrir l'accès
 
@@ -247,6 +385,27 @@ docker compose down -v    # tout supprimer, données comprises
 
 La dernière commande est définitive.
 
+## API
+
+L'interface passe par une API JSON que vous pouvez appeler. Les exemples utilisent `curl` et `jq`.
+
+```bash
+JETON=$(curl -s http://localhost:5000/api/login -H 'Content-Type: application/json' \
+  -d '{"email":"vous@exemple.fr","password":"votre mot de passe"}' | jq -r .token)
+
+curl -s http://localhost:5000/api/scenarios -H "Authorization: Bearer $JETON"
+```
+
+| Requête | Effet |
+|---|---|
+| `GET /api/scenarios` | Épreuves disponibles |
+| `GET /api/sessions`, `POST /api/sessions` | Sessions en cours, création d'un lien |
+| `DELETE /api/sessions/:token` | Arrête une session |
+| `GET /api/recordings` | Enregistrements |
+| `GET /api/recordings/:id/download` | Fichier `.cast` |
+| `GET /api/stats` | Statistiques, administrateur seulement |
+| `GET /api/health` | État du serveur, sans jeton |
+
 ## Dépannage
 
 Commencez par le journal :
@@ -269,6 +428,26 @@ docker compose logs --tail 50 backend
 | Une épreuve systemd ne démarre pas | Coupée au départ, ou hôte en cgroup v2 | `LAB_ALLOW_SYSTEMD=true`, puis essayez avant l'examen |
 | Mot de passe administrateur oublié |  | Changez `SEED_ADMIN_PASSWORD` dans `.env`, puis `docker compose up -d` |
 
+## Questions fréquentes
+
+**Le candidat doit-il installer quelque chose ?**
+Non. Un navigateur récent suffit. Un ordinateur est bien plus pratique qu'un téléphone.
+
+**Peut-il chercher sur Internet ?**
+Dans un autre onglet, oui : Testatus ne surveille que le terminal. Son conteneur, lui, n'a pas accès à Internet.
+
+**Que se passe-t-il s'il ferme l'onglet ?**
+Le conteneur continue jusqu'à la fin du temps. En rouvrant le même lien, il retrouve le serveur comme il l'a laissé.
+
+**Peut-on avoir plusieurs pannes dans un examen ?**
+Pas dans une seule session. Envoyez un lien par épreuve.
+
+**Combien de candidats en même temps ?**
+Cela dépend de la mémoire. Chaque compte a aussi une limite de liens actifs, `USER_MAX_LINKS`.
+
+**Pourquoi une machine dédiée ?**
+Le candidat est root dans un conteneur qui partage le noyau du serveur. Une machine à part limite les dégâts en cas de faille.
+
 ## Sécurité
 
 Le candidat est root dans son conteneur. Ce qui le retient :
@@ -285,6 +464,52 @@ Ce qui reste possible :
 - Avec `LAB_ALLOW_SYSTEMD=true`, les épreuves systemd reçoivent la capacité `SYS_ADMIN`, qui affaiblit la barrière. Gardez-les pour des candidats de confiance. Elles ont été vérifiées sur un hôte en cgroup v1, pas en cgroup v2, celui des Linux récents.
 
 Testatus n'a pas reçu d'audit de sécurité externe. Seules les pages des candidats ont besoin d'être publiques.
+
+## Commandes utiles
+
+À lancer depuis le dossier du dépôt.
+
+| Commande | Effet |
+|---|---|
+| `./install.sh` | Crée `.env`, construit les images, démarre et affiche les identifiants |
+| `DOMAIN=testatus.exemple.fr ./install.sh --https` | Pareil, avec un certificat Let's Encrypt |
+| `./install.sh --proxy` | Pareil, derrière un proxy en conteneur |
+| `./backup.sh [dossier]` | Fait une archive de la base, des fichiers et du `.env` |
+| `./restore.sh <archive>` | Remet une archive, après avoir sauvegardé l'état actuel |
+| `./update.sh` | Sauvegarde, installe la nouvelle version, et revient en arrière si elle ne répond pas |
+| `./lab/build-images.sh` | Construit les images des épreuves |
+| `docker compose ps` | État des conteneurs |
+| `docker compose logs -f backend` | Journal en direct, Ctrl+C pour sortir |
+| `docker compose restart backend` | Redémarre sans relire `.env` |
+| `docker compose up -d` | Applique un changement du `.env` |
+| `curl http://localhost:5000/api/health` | Répond quand l'application tourne |
+
+## Contenu du dépôt
+
+| Chemin | Rôle |
+|---|---|
+| `backend/src/` | Code du serveur |
+| `backend/public/` | Interface web, polices et bibliothèques, servies sans CDN |
+| `lab/scenarios.json` | Liste des épreuves, sujets et contrôles |
+| `lab/scenarios/` | Un dossier par épreuve |
+| `lab/base/` | Image commune aux épreuves |
+| `docker-compose.yml` | Installation de base |
+| `docker-compose.https.yml`, `Caddyfile` | HTTPS automatique avec Caddy |
+| `docker-compose.together.yml` | Installation derrière un proxy en conteneur |
+| `.env.example` | Modèle de configuration, à copier en `.env` |
+| `tests/run.sh` | Vérifications lancées aussi par GitHub |
+| `CHANGELOG.md` | Ce qui change à chaque version |
+
+## Glossaire
+
+| Mot | Sens |
+|---|---|
+| asciinema | Format d'enregistrement d'un terminal, en texte |
+| cgroup | Mécanisme Linux qui limite mémoire et processeur |
+| Conteneur | Petit serveur isolé, créé pour une session |
+| Démarrage différé | Le chrono part à la première ouverture du lien |
+| Jeton | Partie secrète du lien du candidat |
+| Scénario | Une épreuve : sa panne, son sujet et son contrôle |
 
 ## Travailler sur le code
 
