@@ -1,7 +1,8 @@
 # Changements
 
-## Non publié
+## 2.4.0
 
+- Première épreuve difficile, « La panne qui revient » : plusieurs causes s'enchaînent, et la réussite demande un site stable plus de deux minutes.
 - README refait : visite guidée en images, schéma, cas d'usage, API, questions fréquentes et glossaire.
 
 ## 2.3.0

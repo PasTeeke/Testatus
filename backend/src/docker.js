@@ -35,7 +35,7 @@ function buildHostConfig(sc, token) {
     NanoCpus: Math.round(env.LAB_CPUS * 1e9),
     PidsLimit: env.LAB_PIDS,
     AutoRemove: false, // l'enregistrement est lu après l'arrêt ; le nettoyage supprime ensuite le conteneur
-    Tmpfs: { "/tmp": `rw,size=${env.LAB_TMP_MB}m,mode=1777` },
+    Tmpfs: { "/tmp": `rw,size=${env.LAB_TMP_MB}m,mode=1777`, ...sc.tmpfs },
     ...(sc.capAdd ? { CapAdd: sc.capAdd } : {}),
   };
   if (sc.systemd) {

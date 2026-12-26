@@ -149,5 +149,17 @@
     "image": "testatus-ssl-expired:latest",
     "brief": "Le site HTTPS est inaccessible. Aucune requête n'aboutit sur https://localhost/. Rétablis le service.",
     "check": "curl -sk -o /dev/null -w '%{http_code}' https://localhost/ | grep -q 200 && nginx -t 2>/dev/null"
+  },
+  {
+    "id": "cascade",
+    "name": "La panne qui revient",
+    "category": "Prod / incident",
+    "difficulty": "difficile",
+    "image": "testatus-cascade:latest",
+    "tmpfs": {
+      "/var/spool/boutique": "rw,size=64m"
+    },
+    "brief": "La boutique sur http://localhost/ répond en erreur. Un collègue l'a réparée deux fois ce matin, mais elle retombe. Rétablis-la durablement et explique la cause dans ton compte-rendu. L'application se pilote avec « service boutique ». La réussite s'affiche quand le site tient plus de deux minutes d'affilée.",
+    "check": "f=/run/.boutique-ok; if curl -s -m 3 http://localhost/ | grep -q 'Boutique ouverte' && pgrep -x cron >/dev/null && ! lsof -w +aL1 /var/spool/boutique | grep -q .; then [ -e $f ] || touch $f; [ -z \"$(find $f -newermt '-130 seconds')\" ]; else rm -f $f; false; fi"
   }
 ]

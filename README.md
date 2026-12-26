@@ -46,6 +46,7 @@ Testatus fait passer des épreuves Linux. L'examinateur choisit une panne et env
 | Incident | Suppression accidentelle | moyen |
 | Incident | sudoers cassé | moyen |
 | Incident | Disque saturé | moyen |
+| Incident | La panne qui revient | difficile |
 | Sécurité | SSH refuse les connexions | moyen |
 | Sécurité | Détection d'intrusion dans les journaux | moyen |
 | Sécurité | Certificat invalide | moyen |
@@ -71,11 +72,12 @@ Chaque épreuve se corrige seule : une commande vérifie que la panne est répar
 | `ssh-config` | L'équipe ne peut plus accéder au serveur à distance. Le service est démarré. Rétablis un accès fonctionnel pour l'utilisateur 'candidat'. |
 | `log-intrusion` | Le système de surveillance remonte une activité anormale sur le serveur web. Analyse les journaux, identifie la source et prends les mesures nécessaires pour la bloquer. Le site doit rester accessible. |
 | `disk-full` | L'application refuse de démarrer et ne répond pas sur http://localhost:8080/. Diagnostique, résous le problème et rends le service disponible. |
+| `cascade` | La boutique sur http://localhost/ répond en erreur. Un collègue l'a réparée deux fois ce matin, mais elle retombe. Rétablis-la durablement et explique la cause dans ton compte-rendu. L'application se pilote avec « service boutique ». La réussite s'affiche quand le site tient plus de deux minutes d'affilée. |
 | `ssl-expired` | Le site HTTPS est inaccessible. Aucune requête n'aboutit sur https://localhost/. Rétablis le service. |
 
 ## Cas d'usage
 
-**Recruter un administrateur système.** Envoyez deux liens : une épreuve facile pour la prise en main, puis une moyenne. Relisez la session avant l'entretien et partez de ce que la personne a fait.
+**Recruter un administrateur système.** Envoyez deux liens : une épreuve facile pour la prise en main, puis une moyenne. Pour un profil confirmé, prévoyez 45 minutes sur « La panne qui revient » : plusieurs causes s'y enchaînent. Relisez la session avant l'entretien et partez de ce que la personne a fait.
 
 **Former une équipe.** Donnez la même panne à tous, puis comparez les démarches à partir des enregistrements.
 
@@ -320,7 +322,7 @@ Cinq échecs de connexion bloquent le compte 15 minutes, et dix échecs bloquent
 ## Ajouter une épreuve
 
 1. Créez `lab/scenarios/<id>/` avec un `Dockerfile` (`FROM testatus-base`), un `break.sh` (la panne, lancé en root au démarrage) et un `start.sh` (les services). Partez d'une copie de `lab/scenarios/web-502`.
-2. Ajoutez une entrée dans `lab/scenarios.json` : `id`, `name`, `category`, `difficulty`, `image` (`testatus-<id>:latest`), `brief` (le sujet montré au candidat) et `check` (la commande qui réussit quand la panne est réparée). `asRoot: true` ouvre le terminal en root, utile quand la panne bloque `sudo`.
+2. Ajoutez une entrée dans `lab/scenarios.json` : `id`, `name`, `category`, `difficulty`, `image` (`testatus-<id>:latest`), `brief` (le sujet montré au candidat) et `check` (la commande qui réussit quand la panne est réparée). `asRoot: true` ouvre le terminal en root, utile quand la panne bloque `sudo`. `tmpfs` ajoute un petit disque, par exemple `{"/var/spool/app": "rw,size=64m"}` : il compte dans `LAB_MEMORY_MB`.
 3. Lancez `./lab/build-images.sh`, puis `docker compose restart backend`.
 
 Enregistrez vos fichiers avec `git commit` : `update.sh` refuse de tourner sur un dépôt modifié. Une épreuve sur Docker lui-même n'est pas possible : donner Docker au candidat lui donnerait le serveur.
