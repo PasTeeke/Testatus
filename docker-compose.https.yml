@@ -1,0 +1,24 @@
+# HTTPS automatique (Caddy et Let's Encrypt), à la suite du fichier de base :
+#   docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+# Prérequis : DOMAIN dans .env, un DNS qui pointe vers ce serveur, les ports 80 et 443 ouverts.
+services:
+  backend:
+    environment:
+      TRUST_PROXY: "true"
+    ports: !reset []   # plus d'accès direct : tout passe par Caddy
+  caddy:
+    image: caddy:2-alpine
+    container_name: testatus-caddy
+    restart: unless-stopped
+    depends_on: [backend]
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?à définir dans .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - testatus_caddy_data:/data
+      - testatus_caddy_config:/config
+    networks: [testatus_egress]   # pas le réseau des candidats
+volumes:
+  testatus_caddy_data: { name: testatus_caddy_data }
+  testatus_caddy_config: { name: testatus_caddy_config }

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr" data-app="testatus" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Activation — Testatus</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%234b3a9b'/%3E%3Ctext x='16' y='23.5' font-family='sans-serif' font-size='21' font-weight='700' text-anchor='middle' fill='%23fff'%3ET%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/suite/suite.css">
+<script src="/suite/suite.js"></script>
+<script>document.documentElement.dataset.theme=localStorage.getItem("testatus_theme")||"light";</script>
+<style>
+  .rules{ margin:0 0 16px; padding-left:20px; color:var(--muted); font-size:14px; } .rules li.good{ color:var(--ok); }
+</style></head><body>
+<div class="login-wrap"><div class="login">
+  <div class="brand"><span class="logo">T</span><div><div class="wordmark">Testatus</div><div class="sub">Activation du compte</div></div></div>
+  <div class="card">
+    <h2>Définis ton mot de passe</h2>
+    <p class="sub" style="margin-bottom:18px">Ce lien est valable 48 h et à usage unique.</p>
+    <label>Mot de passe</label><input id="pw" type="password" oninput="checkRules()">
+    <label>Confirmer</label><input id="pw2" type="password" onkeydown="if(event.key==='Enter')submit()">
+    <ul class="rules" id="rules">
+      <li id="r-len">12 caractères minimum</li>
+      <li id="r-up">une majuscule</li>
+      <li id="r-low">une minuscule</li>
+      <li id="r-num">un chiffre</li>
+      <li id="r-spec">un caractère spécial</li>
+    </ul>
+    <button class="btn block" onclick="submit()">Activer mon compte</button>
+    <div id="msg" class="msg"></div>
+  </div>
+</div></div>
+<script>
+const token=location.pathname.split("/").pop();
+const $=s=>document.getElementById(s);
+function checkRules(){ const p=$("pw").value;
+  const set=(id,ok)=>{ $(id).className=ok?"good":""; };
+  set("r-len",p.length>=12); set("r-up",/[A-Z]/.test(p)); set("r-low",/[a-z]/.test(p)); set("r-num",/[0-9]/.test(p)); set("r-spec",/[^A-Za-z0-9]/.test(p));
+}
+async function submit(){ const m=$("msg"); const p=$("pw").value, p2=$("pw2").value;
+  if(p!==p2){ m.className="msg err"; m.textContent="Les deux mots de passe diffèrent."; return; }
+  try{ const r=await fetch("/api/activate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,password:p})}); const d=await r.json(); if(!r.ok)throw new Error(d.error);
+    m.className="msg ok"; m.textContent="Compte activé ! Redirection vers la connexion…"; setTimeout(()=>location.href="/",1500);
+  }catch(e){ m.className="msg err"; m.textContent=e.message; }
+}
+checkRules();
+</script></body></html>

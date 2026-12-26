@@ -1,0 +1,153 @@
+[
+  {
+    "id": "web-502",
+    "name": "Nginx renvoie 502",
+    "category": "Web / serveur",
+    "difficulty": "facile",
+    "image": "testatus-web-502:latest",
+    "brief": "Le site sur http://localhost/ est inaccessible. Rétablis un code HTTP 200.",
+    "check": "curl -s -o /dev/null -w '%{http_code}' http://localhost/ | grep -q 200"
+  },
+  {
+    "id": "web-403",
+    "name": "Nginx renvoie 403",
+    "category": "Web / serveur",
+    "difficulty": "facile",
+    "image": "testatus-web-403:latest",
+    "brief": "Le site sur http://localhost/ répond 403. Le contenu est présent sur le serveur. Rétablis un accès normal (HTTP 200).",
+    "check": "curl -s -o /dev/null -w '%{http_code}' http://localhost/ | grep -q 200"
+  },
+  {
+    "id": "app-500",
+    "name": "Application en erreur 500",
+    "category": "Web / serveur",
+    "difficulty": "moyen",
+    "image": "testatus-app-500:latest",
+    "brief": "L'application sur http://localhost:8080/ retourne une erreur 500. Rends-la fonctionnelle (HTTP 200).",
+    "check": "curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/ | grep -q 200"
+  },
+  {
+    "id": "linux-cron",
+    "name": "Cron silencieux",
+    "category": "Linux / système",
+    "difficulty": "moyen",
+    "image": "testatus-linux-cron:latest",
+    "brief": "Un job automatique est censé s'exécuter chaque minute, mais il ne produit aucun résultat. Trouve pourquoi et fais en sorte qu'il fonctionne correctement.",
+    "check": "test -s /var/log/heartbeat.log && find /var/log/heartbeat.log -newermt '-70 seconds' 2>/dev/null | grep -q ."
+  },
+  {
+    "id": "proc-hog",
+    "name": "Processus qui sature le CPU",
+    "category": "Linux / système",
+    "difficulty": "moyen",
+    "image": "testatus-proc-hog:latest",
+    "brief": "Le serveur est très lent et les ressources semblent épuisées. Identifie la cause et rétablis des performances normales durablement.",
+    "check": "! (ps -eo stat,args | grep -v grep | grep cruncher.sh | grep -qvE '^Z') && ! grep -qE '^[^#].*cruncher' /etc/cron.d/cruncher 2>/dev/null"
+  },
+  {
+    "id": "net-port",
+    "name": "Port injoignable (mauvais bind)",
+    "category": "Réseau",
+    "difficulty": "moyen",
+    "image": "testatus-net-port:latest",
+    "brief": "Une API est supposée répondre sur http://localhost:8080/ mais la requête échoue. Rends le service joignable.",
+    "check": "curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/ | grep -q 200"
+  },
+  {
+    "id": "dns-hosts",
+    "name": "Résolution de noms cassée",
+    "category": "Réseau",
+    "difficulty": "facile",
+    "image": "testatus-dns-hosts:latest",
+    "brief": "curl http://api.interne.lab/ doit renvoyer 'pong' mais la requête échoue. Rétablis la communication.",
+    "check": "curl -s http://api.interne.lab/ | grep -qi pong"
+  },
+  {
+    "id": "fw-block",
+    "name": "Pare-feu qui bloque un port",
+    "category": "Réseau",
+    "difficulty": "moyen",
+    "image": "testatus-fw-block:latest",
+    "capAdd": [
+      "NET_ADMIN"
+    ],
+    "brief": "Le service sur le port 8080 tourne, mais il est injoignable depuis le réseau. Rétablis l'accès.",
+    "check": "curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/ | grep -q 200"
+  },
+  {
+    "id": "sd-unit",
+    "name": "Unité systemd défaillante",
+    "category": "systemd",
+    "difficulty": "moyen",
+    "image": "testatus-sd-unit:latest",
+    "systemd": true,
+    "brief": "Le service siteweb ne fonctionne pas. Le site sur http://localhost/ doit être accessible (HTTP 200).",
+    "check": "systemctl is-active siteweb.service 2>/dev/null | grep -q '^active' && curl -s -o /dev/null -w '%{http_code}' http://localhost/ | grep -q 200"
+  },
+  {
+    "id": "sd-masked",
+    "name": "Service masqué",
+    "category": "systemd",
+    "difficulty": "facile",
+    "image": "testatus-sd-masked:latest",
+    "systemd": true,
+    "brief": "nginx ne démarre pas et toutes les tentatives de démarrage échouent. Rétablis le service web (HTTP 200 sur http://localhost/).",
+    "check": "curl -s -o /dev/null -w '%{http_code}' http://localhost/ | grep -q 200"
+  },
+  {
+    "id": "prod-rm",
+    "name": "Suppression accidentelle (prod)",
+    "category": "Prod / incident",
+    "difficulty": "moyen",
+    "image": "testatus-prod-rm:latest",
+    "brief": "Le site web est tombé après une opération de maintenance. Rétablis un service web fonctionnel (HTTP 200).",
+    "check": "curl -s -o /dev/null -w '%{http_code}' http://localhost/ | grep -q 200"
+  },
+  {
+    "id": "prod-sudoers",
+    "name": "sudoers cassé (prod)",
+    "category": "Prod / incident",
+    "difficulty": "moyen",
+    "image": "testatus-prod-sudoers:latest",
+    "asRoot": true,
+    "brief": "Plus aucun utilisateur ne peut exécuter de commandes avec les droits élevés. Tu interviens en root. Rétablis le fonctionnement normal.",
+    "check": "visudo -c >/dev/null 2>&1 && su - candidat -c 'sudo -n true' >/dev/null 2>&1"
+  },
+  {
+    "id": "ssh-config",
+    "name": "SSH refuse les connexions",
+    "category": "Sécurité",
+    "difficulty": "moyen",
+    "image": "testatus-ssh-config:latest",
+    "brief": "L'équipe ne peut plus accéder au serveur à distance. Le service est démarré. Rétablis un accès fonctionnel pour l'utilisateur 'candidat'.",
+    "check": "ss -tlnp | grep -q ':22 ' && grep -q 'PasswordAuthentication yes' /etc/ssh/sshd_config && grep -qE '^Port 22$|^#Port' /etc/ssh/sshd_config"
+  },
+  {
+    "id": "log-intrusion",
+    "name": "Détection d'intrusion dans les logs",
+    "category": "Logs / Sécurité",
+    "difficulty": "moyen",
+    "image": "testatus-log-intrusion:latest",
+    "capAdd": ["NET_ADMIN"],
+    "brief": "Le système de surveillance remonte une activité anormale sur le serveur web. Analyse les journaux, identifie la source et prends les mesures nécessaires pour la bloquer. Le site doit rester accessible.",
+    "check": "curl -s -o /dev/null -w '%{http_code}' http://localhost/ | grep -q 200 && iptables -L INPUT -n 2>/dev/null | grep -q '192.168.100.99'"
+  },
+  {
+    "id": "disk-full",
+    "name": "Disque saturé, service en échec",
+    "category": "Stockage / Incident",
+    "difficulty": "moyen",
+    "image": "testatus-disk-full:latest",
+    "brief": "L'application refuse de démarrer et ne répond pas sur http://localhost:8080/. Diagnostique, résous le problème et rends le service disponible.",
+    "check": "curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/ | grep -q 200"
+  },
+  {
+    "id": "ssl-expired",
+    "name": "Certificat SSL invalide",
+    "category": "Sécurité",
+    "difficulty": "moyen",
+    "image": "testatus-ssl-expired:latest",
+    "brief": "Le site HTTPS est inaccessible. Aucune requête n'aboutit sur https://localhost/. Rétablis le service.",
+    "check": "curl -sk -o /dev/null -w '%{http_code}' https://localhost/ | grep -q 200 && nginx -t 2>/dev/null"
+  }
+]
